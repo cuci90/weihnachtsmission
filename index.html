@@ -1,0 +1,1472 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Weihnachtsmission 2026 – Geheime Agenten-Challenge</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,700;0,900;1,700&display=swap" rel="stylesheet">
+    
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <!-- Firebase SDK (Compat) -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
+    <style>
+        :root {
+            --pine-dark: #071f17;
+            --pine-mid: #0e3528;
+            --gold: #e5b95c;
+            --gold-light: #f8de9a;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at top center, #134635 0%, #09261c 55%, #04130e 100%);
+            color: #f3f4f6;
+            min-height: 100vh;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-festive {
+            font-family: 'Playfair Display', serif;
+        }
+
+        /* Glassmorphism */
+        .glass-card {
+            background: rgba(14, 53, 40, 0.65);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(229, 185, 92, 0.25);
+            box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+            transition: all 0.25s ease;
+        }
+
+        .glass-card-active {
+            border-color: rgba(229, 185, 92, 0.8);
+            box-shadow: 0 0 25px rgba(229, 185, 92, 0.25);
+        }
+
+        .glass-card-solved {
+            background: rgba(16, 78, 53, 0.75);
+            border-color: rgba(74, 222, 128, 0.6);
+            box-shadow: 0 0 20px rgba(74, 222, 128, 0.2);
+        }
+
+        .text-gold-gradient {
+            background: linear-gradient(135deg, #f8de9a 0%, #e5b95c 50%, #c8922b 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .btn-gold {
+            background: linear-gradient(135deg, #e5b95c 0%, #c99732 100%);
+            color: #071f17;
+            font-weight: 700;
+            transition: all 0.2s ease;
+        }
+
+        .btn-gold:hover {
+            background: linear-gradient(135deg, #f8de9a 0%, #e5b95c 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 15px rgba(229, 185, 92, 0.35);
+        }
+
+        .btn-gold:active {
+            transform: translateY(0);
+        }
+
+        #snow-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .animate-shake {
+            animation: shake 0.4s ease-in-out;
+        }
+
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.92) translateY(20px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .animate-pop-in {
+            animation: popIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 20px rgba(229, 185, 92, 0.3); }
+            50% { box-shadow: 0 0 40px rgba(229, 185, 92, 0.7); }
+        }
+        .glow-pulse {
+            animation: pulseGlow 2.5s infinite;
+        }
+
+        /* Memory Spiel Karten */
+        .memory-card {
+            perspective: 1000px;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+        .memory-card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.4s;
+            transform-style: preserve-3d;
+        }
+        .memory-card.flipped .memory-card-inner {
+            transform: rotateY(180deg);
+        }
+        .memory-front, .memory-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 1rem;
+        }
+        .memory-back {
+            transform: rotateY(180deg);
+        }
+
+        /* Buchstabensalat Chips */
+        .letter-chip {
+            user-select: none;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .letter-chip:active {
+            transform: scale(0.92);
+        }
+    </style>
+</head>
+<body class="relative antialiased selection:bg-amber-400 selection:text-emerald-950 pb-16">
+
+    <!-- Schneefall-Canvas -->
+    <canvas id="snow-canvas"></canvas>
+
+    <!-- Sync-Indikator oben rechts -->
+    <div id="sync-badge" class="fixed top-3 right-3 z-50 flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold backdrop-blur-md bg-emerald-950/80 border border-emerald-500/30 text-emerald-200 shadow-lg">
+        <span id="sync-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span id="sync-status">Live</span>
+    </div>
+
+    <main class="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10">
+
+        <!-- HEADER -->
+        <header class="text-center mb-8">
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-900/70 border border-amber-400/40 text-amber-200 text-xs sm:text-sm font-medium mb-3 shadow-lg">
+                <span>🎄</span>
+                <span>Top Secret: Weihnachtsmission 2026</span>
+                <span>✨</span>
+            </div>
+
+            <h1 class="font-festive text-3xl sm:text-5xl md:text-6xl font-extrabold text-gold-gradient drop-shadow-md mb-3 leading-tight">
+                Die Weihnachtsmission
+            </h1>
+
+            <p class="max-w-xl mx-auto text-emerald-100/90 text-sm sm:text-base leading-relaxed bg-emerald-950/50 backdrop-blur-sm p-3.5 sm:p-4 rounded-2xl border border-amber-400/20">
+                Ihr seid vier Agenten. Jeder von euch muss zwei geheime Missionen erfüllen. Sobald ihr alle vier Missionen erfolgreich abgeschlossen habt, öffnet sich das gemeinsame Weihnachtsgeschenk!
+            </p>
+        </header>
+
+        <!-- LIVE-STATUS ALLER 4 AGENTEN (Gruppen-Fortschritt) -->
+        <section aria-labelledby="group-progress-title" class="glass-card rounded-2xl p-4 sm:p-5 mb-8 border border-amber-400/30">
+            <div class="flex items-center justify-between mb-3 px-1">
+                <h2 id="group-progress-title" class="text-xs sm:text-sm font-bold uppercase tracking-wider text-amber-200 flex items-center gap-1.5">
+                    <span>👥</span> Live-Status der Agenten
+                </h2>
+                <span id="vault-summary-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-900/80 border border-emerald-400/30 text-emerald-200">
+                    0/4 abgeschlossen
+                </span>
+            </div>
+
+            <!-- 4 Agenten-Karten in einer Reihe -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3" id="agents-status-grid">
+                <!-- Dynamisch generiert -->
+            </div>
+        </section>
+
+        <!-- AGENTEN-AUSWAHL (Falls noch nicht ausgewählt) -->
+        <section id="agent-selector-section" class="glass-card rounded-3xl p-6 sm:p-8 mb-8 text-center border-2 border-amber-400/40">
+            <h2 class="font-festive text-2xl sm:text-3xl font-bold text-gold-gradient mb-2">
+                Identifiziere dich, Agent!
+            </h2>
+            <p class="text-emerald-100/80 text-sm mb-6 max-w-md mx-auto">
+                Wähle deinen Agenten-Namen, um deine beiden geheimen Missionen zu starten.
+            </p>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 max-w-xl mx-auto">
+                <button onclick="selectAgent('V')" class="p-4 rounded-2xl bg-emerald-900/60 hover:bg-emerald-800/80 border border-amber-400/30 hover:border-amber-400 text-left transition flex items-center gap-3.5 cursor-pointer">
+                    <div class="text-3xl p-2.5 rounded-xl bg-amber-400/15 text-amber-300">🔐</div>
+                    <div>
+                        <div class="font-bold text-amber-200 text-base">Agent V</div>
+                        <div class="text-xs text-emerald-200/70">Spezialgebiet: Code-Knacker</div>
+                    </div>
+                </button>
+
+                <button onclick="selectAgent('T')" class="p-4 rounded-2xl bg-emerald-900/60 hover:bg-emerald-800/80 border border-amber-400/30 hover:border-amber-400 text-left transition flex items-center gap-3.5 cursor-pointer">
+                    <div class="text-3xl p-2.5 rounded-xl bg-amber-400/15 text-amber-300">🔍</div>
+                    <div>
+                        <div class="font-bold text-amber-200 text-base">Agent T</div>
+                        <div class="text-xs text-emerald-200/70">Spezialgebiet: Spürsinn & Logik</div>
+                    </div>
+                </button>
+
+                <button onclick="selectAgent('S')" class="p-4 rounded-2xl bg-emerald-900/60 hover:bg-emerald-800/80 border border-amber-400/30 hover:border-amber-400 text-left transition flex items-center gap-3.5 cursor-pointer">
+                    <div class="text-3xl p-2.5 rounded-xl bg-amber-400/15 text-amber-300">🧩</div>
+                    <div>
+                        <div class="font-bold text-amber-200 text-base">Agent S</div>
+                        <div class="text-xs text-emerald-200/70">Spezialgebiet: Wort-Akrobat & Zahlen</div>
+                    </div>
+                </button>
+
+                <button onclick="selectAgent('J')" class="p-4 rounded-2xl bg-emerald-900/60 hover:bg-emerald-800/80 border border-amber-400/30 hover:border-amber-400 text-left transition flex items-center gap-3.5 cursor-pointer">
+                    <div class="text-3xl p-2.5 rounded-xl bg-amber-400/15 text-amber-300">🎄</div>
+                    <div>
+                        <div class="font-bold text-amber-200 text-base">Agent J</div>
+                        <div class="text-xs text-emerald-200/70">Spezialgebiet: Weihnachts-Experte</div>
+                    </div>
+                </button>
+            </div>
+        </section>
+
+        <!-- AGENTEN-MISSIONS-BEREICH (Wenn ein Agent gewählt ist) -->
+        <section id="agent-workspace-section" class="hidden mb-10">
+            <!-- Profil-Banner mit Wechsel-Option -->
+            <div class="flex items-center justify-between p-3.5 rounded-2xl bg-emerald-900/50 border border-amber-400/30 mb-6">
+                <div class="flex items-center gap-2.5">
+                    <span id="current-agent-icon" class="text-2xl">🕵️‍♂️</span>
+                    <div>
+                        <span class="text-xs text-emerald-200/70 uppercase">Aktiver Agent:</span>
+                        <div id="current-agent-title" class="font-bold text-amber-300 text-sm sm:text-base">Agent V</div>
+                    </div>
+                </div>
+                <button onclick="switchAgent()" class="text-xs px-3 py-1.5 rounded-xl bg-emerald-950/80 border border-amber-400/30 hover:border-amber-300 text-amber-200 transition cursor-pointer">
+                    Agent wechseln ⇄
+                </button>
+            </div>
+
+            <!-- Die beiden Missionen des aktuellen Agenten -->
+            <div class="space-y-6" id="tasks-container">
+                <!-- Dynamisch erzeugt je nach Agent -->
+            </div>
+
+            <!-- Agenten-Statuskarte (wenn beide Aufgaben gelöst sind) -->
+            <div id="agent-complete-banner" class="hidden mt-6 p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-emerald-900/90 to-emerald-800/90 border-2 border-emerald-400 shadow-xl text-center">
+                <div class="text-3xl mb-2">🎉</div>
+                <h3 class="font-festive text-xl sm:text-2xl font-bold text-amber-200 mb-1">
+                    Beide Missionen mit Bravour gemeistert!
+                </h3>
+                <p class="text-emerald-100 text-xs sm:text-sm mb-3">
+                    Dein Geheimcode wurde erfolgreich im Tresor aktiviert.
+                </p>
+                <div class="inline-block px-4 py-2 rounded-xl bg-emerald-950 border border-amber-400/50 text-amber-300 font-mono font-bold text-base tracking-widest" id="agent-revealed-code">
+                    CODE-AKTIV
+                </div>
+            </div>
+        </section>
+
+        <!-- DER WEIHNACHTS-TRESOR -->
+        <section id="vault-section" aria-labelledby="vault-heading" class="glass-card rounded-3xl p-6 sm:p-8 mb-10 border-2 border-amber-400/40">
+            <div class="text-center mb-6">
+                <div class="text-4xl sm:text-5xl mb-2 transition-transform duration-300" id="vault-main-icon">🔐</div>
+                <h2 id="vault-heading" class="font-festive text-2xl sm:text-4xl font-bold text-gold-gradient mb-1.5">
+                    Der Weihnachts-Tresor
+                </h2>
+                <p class="text-emerald-100/80 text-xs sm:text-sm max-w-md mx-auto" id="vault-description">
+                    Sobald alle 4 Agenten ihre beiden Missionen erfüllt haben, ist der Tresor entriegelt und kann geöffnet werden!
+                </p>
+            </div>
+
+            <!-- Tresor Fortschrittsbalken -->
+            <div class="max-w-md mx-auto mb-6">
+                <div class="flex justify-between items-center text-xs sm:text-sm font-semibold mb-1.5">
+                    <span class="text-amber-200">Tresor-Entriegelung</span>
+                    <span id="vault-progress-text" class="text-emerald-300">0 / 4 Agenten bereit</span>
+                </div>
+                <div class="w-full h-3 bg-emerald-950/80 rounded-full overflow-hidden border border-amber-400/20 p-0.5">
+                    <div id="vault-progress-bar" class="h-full bg-gradient-to-r from-amber-500 via-yellow-300 to-emerald-400 rounded-full transition-all duration-700 ease-out" style="width: 0%;"></div>
+                </div>
+            </div>
+
+            <!-- 4 Tresor-Schlösser -->
+            <div id="vault-locks-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-2xl mx-auto mb-5">
+                <!-- Dynamisch generiert -->
+            </div>
+
+            <!-- Interaktiver Button sobald alle 4 entriegelt sind -->
+            <div id="vault-action-container" class="hidden text-center pt-2">
+                <button onclick="openVaultGift()" id="open-vault-btn" class="btn-gold w-full sm:w-auto px-8 py-4 rounded-2xl font-black text-base sm:text-lg shadow-[0_0_35px_rgba(229,185,92,0.6)] flex items-center justify-center gap-3 animate-bounce mx-auto cursor-pointer">
+                    <span class="text-2xl">🎁</span>
+                    <span>Tresor jetzt öffnen &amp; Geschenk enthüllen!</span>
+                    <span class="text-2xl">✨</span>
+                </button>
+                <p class="text-amber-200/90 text-xs sm:text-sm mt-3 animate-pulse">
+                    Tippe auf den goldenen Button, um euer Geschenk zu enthüllen!
+                </p>
+            </div>
+        </section>
+
+        <!-- FINALE ENTHÜLLUNG (Das Geschenk / Überraschung) -->
+        <section id="victory-section" class="hidden animate-pop-in mb-10">
+            <div class="relative overflow-hidden rounded-3xl p-7 sm:p-10 text-center border-2 border-amber-300 bg-gradient-to-b from-emerald-900/95 via-emerald-950/95 to-[#051811] shadow-[0_0_50px_rgba(229,185,92,0.4)] glow-pulse">
+                
+                <div class="text-5xl sm:text-7xl mb-4 animate-bounce">🎁</div>
+                
+                <h2 class="font-festive text-2xl sm:text-4xl font-black text-gold-gradient mb-3 leading-snug">
+                    Ihr habt es geschafft. Weihnachten ist da! 🎉
+                </h2>
+
+                <div class="max-w-xl mx-auto bg-emerald-900/70 border-2 border-amber-400/40 rounded-2xl p-5 sm:p-7 my-5 shadow-inner">
+                    <p class="text-emerald-50 text-base sm:text-xl font-medium leading-relaxed mb-4">
+                        Ich wünsche euch eine ganz tolle Weihnachtszeit und ein guten Rutsch ins Neue Jahr. Hiermit habt ihr einen Gutschein für einen gemeinsamen <strong class="text-amber-300">Spieleabend bei mir</strong> erspielt!
+                    </p>
+                    <div class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-400/20 border border-amber-300/40 text-amber-200 text-sm sm:text-base font-bold">
+                        <span style="font-size: 48px;">🃏</span>
+                        <span>Vielleicht mit dem neuen Manhunt Kartenspiel?!?</span>
+                        <span style="font-size: 48px;">🕵️‍♂️</span>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap justify-center gap-3 mt-5">
+                    <button onclick="fireBigConfetti(); playFestiveChime();" class="btn-gold px-6 py-3 rounded-xl font-bold text-sm sm:text-base shadow-lg cursor-pointer">
+                        🎊 Nochmal Konfetti!
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- FOOTER & RESET -->
+        <footer class="text-center text-xs text-emerald-200/50 space-y-2 pt-6">
+            <p>Frohe Weihnachten &amp; viel Erfolg bei der Mission! 🎄</p>
+            <div>
+                <button onclick="confirmResetAll()" class="underline hover:text-amber-300 transition cursor-pointer">
+                    Spielstand zurücksetzen (Admin)
+                </button>
+            </div>
+            <p id="storage-mode-notice" class="text-[10px] text-emerald-400/40"></p>
+        </footer>
+    </main>
+
+    <!-- Toast Nachricht -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl text-sm font-medium shadow-2xl transition-all duration-300 opacity-0 pointer-events-none translate-y-4">
+    </div>
+
+    <!-- JAVASCRIPT LOGIK & AUFGABEN -->
+    <script>
+        /* =========================================================
+           1. KONFIGURATION & FIREBASE ECHTZEIT-DATENBANK
+           Hier kannst du später deine Firebase-Daten eintragen.
+           Bis dahin läuft automatisch ein zuverlässiger Demo-Modus!
+        ========================================================= */
+        // const FIREBASE_CONFIG = {
+        //     apiKey: "HIER_API_KEY_EINTRAGEN",
+        //     authDomain: "weihnachtsmission-2026.firebaseapp.com",
+        //     databaseURL: "https://weihnachtsmission-2026-default-rtdb.europe-west1.firebasedatabase.app",
+        //     projectId: "weihnachtsmission-2026",
+        //     storageBucket: "weihnachtsmission-2026.appspot.com",
+        //     messagingSenderId: "1234567890",
+        //     appId: "1:1234567890:web:abcdef"
+        // };
+
+                const FIREBASE_CONFIG = {
+            apiKey: "AIzaSyDNP71uSdRn-u5qNcCbcaXe6BfB20gmjoA",
+            authDomain: "weihnachtsmission-2026.firebaseapp.com",
+            databaseURL: "https://weihnachtsmission-2026-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "weihnachtsmission-2026",
+            storageBucket: "weihnachtsmission-2026.firebasestorage.app",
+            messagingSenderId: "376804796920",
+            appId: "1:376804796920:web:97ae882452bfdae8ecce0d"
+        };
+
+        const LOCAL_STORAGE_KEY = "weihnachtsmission_2026_shared_state_v2";
+
+        // Grundzustand
+        const DEFAULT_STATE = {
+            agents: {
+                V: { task1: false, task2: false, code: "V-STERN-159", codeSubmitted: false },
+                T: { task1: false, task2: false, code: "T-FROSTY-007", codeSubmitted: false },
+                S: { task1: false, task2: false, code: "S-PUZZLE-84", codeSubmitted: false },
+                J: { task1: false, task2: false, code: "J-PICKLE-99", codeSubmitted: false }
+            },
+            vaultUnlocked: false,
+            lastUpdated: Date.now()
+        };
+
+        let isFirebaseActive = false;
+        let dbRef = null;
+        let gameState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+        let currentAgentId = null; // 'V', 'T', 'S' oder 'J'
+
+        // Agent-Definitionen
+        const AGENTS_META = {
+            V: { name: "Agent V", role: "Code-Knacker", icon: "🔐", color: "amber" },
+            T: { name: "Agent T", role: "Spürsinn & Logik", icon: "🔍", color: "emerald" },
+            S: { name: "Agent S", role: "Wort-Akrobat & Zahlen", icon: "🧩", color: "yellow" },
+            J: { name: "Agent J", role: "Weihnachts-Experte", icon: "🎄", color: "green" }
+        };
+
+        /* =========================================================
+           2. FIREBASE & SPEICHER-SYNCHRONISATION
+        ========================================================= */
+        function initSync() {
+            const hasFirebaseConfig = FIREBASE_CONFIG.apiKey && 
+                                     !FIREBASE_CONFIG.apiKey.includes("HIER_") && 
+                                     window.firebase;
+
+            if (hasFirebaseConfig) {
+                try {
+                    if (!firebase.apps.length) {
+                        firebase.initializeApp(FIREBASE_CONFIG);
+                    }
+                    const db = firebase.database();
+                    dbRef = db.ref("weihnachtsmission_game");
+
+                    dbRef.on("value", (snapshot) => {
+                        const val = snapshot.val();
+                        if (val && val.agents) {
+                            gameState = val;
+                        } else {
+                            // Initialisieren, falls noch leer
+                            dbRef.set(DEFAULT_STATE);
+                            gameState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+                        }
+                        updateUI();
+                        if (currentAgentId) {
+                            updateAgentCompletionBanner(currentAgentId);
+                        }
+                        checkAutoVaultOpen();
+                    });
+
+                    isFirebaseActive = true;
+                    document.getElementById("sync-status").textContent = "Firebase Live";
+                    document.getElementById("sync-dot").className = "w-2 h-2 rounded-full bg-emerald-400 animate-pulse";
+                    document.getElementById("storage-mode-notice").textContent = "🟢 Synchronisiert via Firebase Realtime Database";
+                    return;
+                } catch (err) {
+                    console.warn("Firebase Init fehlgeschlagen, wechsle auf lokalen Modus:", err);
+                }
+            }
+
+            // Fallback: LocalStorage mit Multi-Tab Event Synchronisation
+            isFirebaseActive = false;
+            document.getElementById("sync-status").textContent = "Lokal / Demo";
+            document.getElementById("sync-dot").className = "w-2 h-2 rounded-full bg-amber-400";
+            document.getElementById("storage-mode-notice").textContent = "🟡 Lokaler Modus aktiv (Firebase noch nicht konfiguriert)";
+
+            loadLocalState();
+
+            // Auf Änderungen in anderen Tabs lauschen (simuliert Multi-Handy lokal)
+            window.addEventListener("storage", (e) => {
+                if (e.key === LOCAL_STORAGE_KEY && e.newValue) {
+                    try {
+                        gameState = JSON.parse(e.newValue);
+                        updateUI();
+                        if (currentAgentId) {
+                            updateAgentCompletionBanner(currentAgentId);
+                        }
+                        checkAutoVaultOpen();
+                    } catch (err) {}
+                }
+            });
+        }
+
+        function loadLocalState() {
+            try {
+                const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
+                if (saved) {
+                    gameState = JSON.parse(saved);
+                } else {
+                    gameState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+                    saveLocalState();
+                }
+            } catch (e) {
+                gameState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+            }
+        }
+
+        function saveLocalState() {
+            try {
+                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(gameState));
+            } catch (e) {}
+        }
+
+        function persistState() {
+            gameState.lastUpdated = Date.now();
+            if (isFirebaseActive && dbRef) {
+                dbRef.set(gameState);
+            } else {
+                saveLocalState();
+            }
+            updateUI();
+            checkAutoVaultOpen();
+        }
+
+        /* =========================================================
+           3. AUDIO-FEEDBACK (Synthesizer via Web Audio API)
+           Funktioniert ohne externe MP3-Dateien auf allen Handys!
+        ========================================================= */
+        function playChime(frequencies = [523.25, 659.25, 783.99, 1046.50], speed = 0.1) {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                
+                frequencies.forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = "triangle";
+                    osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * speed);
+                    gain.gain.setValueAtTime(0.15, ctx.currentTime + idx * speed);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * speed + 0.35);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + idx * speed);
+                    osc.stop(ctx.currentTime + idx * speed + 0.4);
+                });
+            } catch (e) {}
+        }
+
+        function playSuccessSound() {
+            playChime([523.25, 659.25, 783.99], 0.08);
+        }
+
+        function playFestiveChime() {
+            playChime([523.25, 659.25, 783.99, 1046.50, 1318.51], 0.12);
+        }
+
+        /* =========================================================
+           4. TOAST BENACHRICHTIGUNG
+        ========================================================= */
+        let toastTimer;
+        function showToast(message, isError = false) {
+            const toast = document.getElementById("toast");
+            toast.textContent = message;
+            toast.className = `fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl text-sm font-semibold shadow-2xl transition-all duration-300 pointer-events-none ${
+                isError 
+                    ? "bg-red-950/95 border border-red-400/80 text-red-100" 
+                    : "bg-emerald-950/95 border border-amber-400/80 text-amber-200"
+            }`;
+            requestAnimationFrame(() => {
+                toast.style.opacity = "1";
+                toast.style.transform = "translate(-50%, 0)";
+            });
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.style.opacity = "0";
+                toast.style.transform = "translate(-50%, 16px)";
+            }, 3000);
+        }
+
+        /* =========================================================
+           5. AGENTEN-AUSWAHL & WORKSPACE
+        ========================================================= */
+        function selectAgent(agentId) {
+            currentAgentId = agentId;
+            const meta = AGENTS_META[agentId];
+
+            document.getElementById("agent-selector-section").classList.add("hidden");
+            document.getElementById("agent-workspace-section").classList.remove("hidden");
+
+            document.getElementById("current-agent-icon").textContent = meta.icon;
+            document.getElementById("current-agent-title").textContent = `${meta.name} (${meta.role})`;
+
+            renderAgentTasks(agentId);
+            updateUI();
+
+            // URL aktualisieren ohne Neuladen (beim Teilen oder Neuladen bleibt Agent aktiv)
+            const url = new URL(window.location);
+            url.searchParams.set("agent", agentId);
+            window.history.replaceState({}, "", url);
+        }
+
+        function switchAgent() {
+            currentAgentId = null;
+            document.getElementById("agent-workspace-section").classList.add("hidden");
+            document.getElementById("agent-selector-section").classList.remove("hidden");
+            const url = new URL(window.location);
+            url.searchParams.delete("agent");
+            window.history.replaceState({}, "", url);
+        }
+
+        /* =========================================================
+           6. RENDERN DER AUFGABEN FÜR DIE 4 AGENTEN
+        ========================================================= */
+        function renderAgentTasks(agentId) {
+            const container = document.getElementById("tasks-container");
+            container.innerHTML = "";
+
+            const agentData = gameState.agents[agentId];
+            if (!agentData) return;
+
+            // AUFGABE 1
+            const task1Card = document.createElement("article");
+            task1Card.id = `task-card-1`;
+            task1Card.className = `glass-card rounded-2xl p-5 sm:p-6 border transition-all ${agentData.task1 ? "glass-card-solved" : ""}`;
+            task1Card.innerHTML = getTask1HTML(agentId, agentData.task1);
+            container.appendChild(task1Card);
+
+            // AUFGABE 2
+            const task2Card = document.createElement("article");
+            task2Card.id = `task-card-2`;
+            task2Card.className = `glass-card rounded-2xl p-5 sm:p-6 border transition-all ${agentData.task2 ? "glass-card-solved" : ""}`;
+            task2Card.innerHTML = getTask2HTML(agentId, agentData.task2);
+            container.appendChild(task2Card);
+
+            // Spezial-Initialisierungen nach dem Einfügen in den DOM
+            if (agentId === "T" && !agentData.task1) {
+                initMemoryGame();
+            }
+            if (agentId === "J" && !agentData.task2) {
+                initJMatrix();
+            }
+
+            updateAgentCompletionBanner(agentId);
+        }
+
+        function updateAgentCompletionBanner(agentId) {
+            const agentData = gameState.agents[agentId];
+            if (!agentData) return;
+            const completeBanner = document.getElementById("agent-complete-banner");
+            const codeDisplay = document.getElementById("agent-revealed-code");
+            if (completeBanner && codeDisplay) {
+                if (agentData.task1 && agentData.task2) {
+                    completeBanner.classList.remove("hidden");
+                    codeDisplay.textContent = agentData.code;
+                } else {
+                    completeBanner.classList.add("hidden");
+                }
+            }
+        }
+
+        /* ---------------------------------------------------------
+           AUFGABEN-TEMPLATES NACH AGENT
+        --------------------------------------------------------- */
+        function getTask1HTML(agentId, isSolved) {
+            const statusBadge = isSolved 
+                ? `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">✅ Gelöst</span>`
+                : `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">⏳ Offen</span>`;
+
+            // AGENT V - Aufgabe 1: Das geheime Zahlen-Tresorschloss
+            if (agentId === "V") {
+                return `
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold uppercase tracking-wider text-amber-200">Mission 1: Tresor-Zahlencode knacken</span>
+                        ${statusBadge}
+                    </div>
+                    <p class="text-emerald-100 text-sm mb-4 leading-relaxed">
+                        Finde den geheimen <strong>3-stelligen Code</strong>. Nutze die 5 geheimen Abhörprotokolle:
+                    </p>
+                    <div class="bg-emerald-950/60 border border-amber-400/20 rounded-xl p-3.5 mb-4 text-xs sm:text-sm text-emerald-200/90 space-y-1.5">
+                        <div>🔸 1. Alle 3 Ziffern sind unterschiedlich und ungerade (1, 3, 5, 7, 9).</div>
+                        <div>🔸 2. Die Ziffern steigen von links nach rechts an (Ziffer 1 &lt; Ziffer 2 &lt; Ziffer 3).</div>
+                        <div>🔸 3. Die mittlere Ziffer ist genau <strong>5</strong>.</div>
+                        <div>🔸 4. Die Quersumme (Summe aller 3 Ziffern) ergibt genau <strong>15</strong>.</div>
+                        <div>🔸 5. Die letzte Ziffer muss durch <strong>3</strong> teilbar sein.</div>
+                    </div>
+                    ${isSolved ? `
+                        <div class="p-3 bg-emerald-900/60 border border-emerald-400/40 rounded-xl text-center text-emerald-200 font-bold">
+                            Code geknackt: <span class="text-amber-300 text-lg tracking-widest">159</span> ✓
+                        </div>
+                    ` : `
+                        <form onsubmit="solveVTask1(event)" class="space-y-3">
+                            <div class="flex gap-2">
+                                <input type="number" id="v-task1-input" placeholder="3-stelliger Code" maxlength="3"
+                                    class="w-full px-3.5 py-2.5 rounded-xl bg-emerald-950/80 border border-emerald-500/40 text-amber-200 placeholder-emerald-300/40 text-center tracking-widest text-lg font-mono focus:outline-none focus:border-amber-400">
+                                <button type="submit" class="btn-gold px-5 py-2.5 rounded-xl text-sm font-bold cursor-pointer">
+                                    Prüfen
+                                </button>
+                            </div>
+                        </form>
+                    `}
+                `;
+            }
+
+            // AGENT T - Aufgabe 1: Weihnachts-Memory (Paare finden)
+            if (agentId === "T") {
+                return `
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold uppercase tracking-wider text-amber-200">Mission 1: Weihnachts-Überwachungsbilder (Memory)</span>
+                        ${statusBadge}
+                    </div>
+                    <p class="text-emerald-100 text-sm mb-3">
+                        Finde alle <strong>4 übereinstimmenden Symbol-Paare</strong> in den Überwachungsaufnahmen:
+                    </p>
+                    ${isSolved ? `
+                        <div class="p-3 bg-emerald-900/60 border border-emerald-400/40 rounded-xl text-center text-emerald-200 font-bold">
+                            Alle 4 Überwachungs-Paare erfolgreich identifiziert! ✓
+                        </div>
+                    ` : `
+                        <div id="memory-grid" class="grid grid-cols-4 gap-2.5 max-w-sm mx-auto my-2">
+                            <!-- Memory Kacheln dynamisch -->
+                        </div>
+                        <div class="text-center text-xs text-emerald-300/70 mt-2" id="memory-info">
+                            Tippe zwei Kacheln an, um sie aufzudecken.
+                        </div>
+                    `}
+                `;
+            }
+
+            // AGENT S - Aufgabe 1: Weihnachts-Buchstabensalat (Anagramme)
+            if (agentId === "S") {
+                return `
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold uppercase tracking-wider text-amber-200">Mission 1: Verschlüsselte Depesche (Anagramm)</span>
+                        ${statusBadge}
+                    </div>
+                    <p class="text-emerald-100 text-sm mb-3">
+                        Bringe die verwürfelten Buchstaben wieder in das richtige deutsche Weihnachtswort:
+                    </p>
+                    ${isSolved ? `
+                        <div class="p-3 bg-emerald-900/60 border border-emerald-400/40 rounded-xl text-center text-emerald-200 font-bold">
+                            Wort entschlüsselt: <span class="text-amber-300 text-lg tracking-wider">TANNENBAUM</span> ✓
+                        </div>
+                    ` : `
+                        <div class="bg-emerald-950/70 border border-amber-400/20 rounded-xl p-4 text-center mb-3">
+                            <div class="text-xs text-amber-200/80 mb-2">Verwürfeltes Wort:</div>
+                            <div class="text-2xl font-black text-amber-300 tracking-widest mb-3">T B M N N E N A U A</div>
+                            <div class="text-xs text-emerald-300/70">Tipp: Steht im Wohnzimmer und glänzt festlich.</div>
+                        </div>
+                        <form onsubmit="solveSTask1(event)" class="flex gap-2">
+                            <input type="text" id="s-task1-input" placeholder="Lösungswort eingeben..." autocomplete="off"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-emerald-950/80 border border-emerald-500/40 text-amber-100 placeholder-emerald-300/40 text-sm uppercase focus:outline-none focus:border-amber-400">
+                            <button type="submit" class="btn-gold px-5 py-2.5 rounded-xl text-sm font-bold cursor-pointer">
+                                Senden
+                            </button>
+                        </form>
+                    `}
+                `;
+            }
+
+            // AGENT J - Aufgabe 1: Kurioses Weihnachts-Quiz (3 Fragen)
+            if (agentId === "J") {
+                return `
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold uppercase tracking-wider text-amber-200">Mission 1: Weihnachtliches Geheimwissen</span>
+                        ${statusBadge}
+                    </div>
+                    <p class="text-emerald-100 text-sm mb-3">
+                        Beantworte diese Frage zu einem kuriosen Weihnachtsbrauch:
+                    </p>
+                    ${isSolved ? `
+                        <div class="p-3 bg-emerald-900/60 border border-emerald-400/40 rounded-xl text-center text-emerald-200 font-bold">
+                            Brauch enttarnt: Die Weihnachtsgurke (Pickle)! ✓
+                        </div>
+                    ` : `
+                        <div class="bg-emerald-950/60 border border-amber-400/20 rounded-xl p-3.5 mb-4 text-sm text-emerald-100">
+                            <strong>Frage:</strong> Welcher Gegenstand aus Glas wird laut alter Tradition tief in den Tannenzweigen versteckt – und wer ihn an Heiligabend als Erstes entdeckt, erhält ein zusätzliches Geschenk?
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <button onclick="solveJTask1('kartoffel')" class="p-3 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/30 text-emerald-200 text-sm font-medium text-left transition cursor-pointer">
+                                🥔 Eine Weihnachtskartoffel
+                            </button>
+                            <button onclick="solveJTask1('gurke')" class="p-3 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/30 text-emerald-200 text-sm font-medium text-left transition cursor-pointer">
+                                🥒 Eine grüne Essiggurke
+                            </button>
+                            <button onclick="solveJTask1('kaese')" class="p-3 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/30 text-emerald-200 text-sm font-medium text-left transition cursor-pointer">
+                                🧀 Ein Stück Weihnachtskäse
+                            </button>
+                            <button onclick="solveJTask1('socke')" class="p-3 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/30 text-emerald-200 text-sm font-medium text-left transition cursor-pointer">
+                                🧦 Eine goldene Socke
+                            </button>
+                        </div>
+                    `}
+                `;
+            }
+
+            return "";
+        }
+
+        function getTask2HTML(agentId, isSolved) {
+            const statusBadge = isSolved 
+                ? `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">✅ Gelöst</span>`
+                : `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">⏳ Offen</span>`;
+
+            // AGENT V - Aufgabe 2: Emoji-Lieder-Decoder
+            if (agentId === "V") {
+                return `
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold uppercase tracking-wider text-amber-200">Mission 2: Emoji-Lied-Code entschlüsseln</span>
+                        ${statusBadge}
+                    </div>
+                    <p class="text-emerald-100 text-sm mb-3">
+                        Welcher bekannte Weihnachtshit verbirgt sich hinter dieser geheimen Emoji-Botschaft?
+                    </p>
+                    <div class="bg-emerald-950/70 border border-amber-400/30 rounded-2xl p-4 text-center my-3">
+                        <div class="text-4xl sm:text-5xl mb-2 tracking-widest">
+                            ❄️ 🤫 🚪 🔔
+                        </div>
+                        <div class="text-xs text-amber-200/70">Hinweis: Schnee fällt ganz still zu Boden...</div>
+                    </div>
+                    ${isSolved ? `
+                        <div class="p-3 bg-emerald-900/60 border border-emerald-400/40 rounded-xl text-center text-emerald-200 font-bold">
+                            Lied erkannt: „Leise rieselt der Schnee“ ✓
+                        </div>
+                    ` : `
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-4">
+                            <button onclick="solveVTask2('jingle')" class="p-3 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/30 text-emerald-200 text-sm font-medium text-left transition cursor-pointer">
+                                🎶 Jingle Bells
+                            </button>
+                            <button onclick="solveVTask2('leise')" class="p-3 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/30 text-emerald-200 text-sm font-medium text-left transition cursor-pointer">
+                                ❄️ Leise rieselt der Schnee
+                            </button>
+                            <button onclick="solveVTask2('stille')" class="p-3 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/30 text-emerald-200 text-sm font-medium text-left transition cursor-pointer">
+                                🌟 Stille Nacht, heilige Nacht
+                            </button>
+                            <button onclick="solveVTask2('last')" class="p-3 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/30 text-emerald-200 text-sm font-medium text-left transition cursor-pointer">
+                                💔 Last Christmas
+                            </button>
+                        </div>
+                    `}
+                `;
+            }
+
+            // AGENT T - Aufgabe 2: Weihnachtsmarkt-Krimi
+            if (agentId === "T") {
+                return `
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold uppercase tracking-wider text-amber-200">Mission 2: Tatort-Analyse (Der Zimtstern-Raub)</span>
+                        ${statusBadge}
+                    </div>
+                    <p class="text-emerald-100 text-sm mb-3">
+                        Der goldene Riesen-Zimtstern wurde entwendet! Die Spurensicherung meldet:
+                    </p>
+                    <div class="bg-emerald-950/70 border border-amber-400/20 rounded-xl p-3.5 mb-4 text-xs sm:text-sm text-emerald-200/90 space-y-1">
+                        <div>🔎 <strong>Beweis 1:</strong> Am Tatort fand man <em>kalte weiße Spuren</em>.</div>
+                        <div>🔎 <strong>Beweis 2:</strong> Es roch intensiv nach <em>Pfefferminzstangen</em>.</div>
+                        <div>🔎 <strong>Beweis 3:</strong> Der Täter trug einen <em>schwarzen Zylinderhut</em>.</div>
+                    </div>
+                    ${isSolved ? `
+                        <div class="p-3 bg-emerald-900/60 border border-emerald-400/40 rounded-xl text-center text-emerald-200 font-bold">
+                            Täter entlarvt: Schneemann Frosty mit Zylinder & Pfefferminze! ✓
+                        </div>
+                    ` : `
+                        <div class="text-xs font-semibold text-amber-200 mb-2">Wer ist der Dieb?</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <button onclick="solveTTask2('elf')" class="p-3 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/30 text-emerald-200 text-sm font-medium text-left transition cursor-pointer">
+                                🧝 Elf Pippo (Riecht nach Zimt, spitze Ohren)
+                            </button>
+                            <button onclick="solveTTask2('frosty')" class="p-3 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/30 text-emerald-200 text-sm font-medium text-left transition cursor-pointer">
+                                ⛄ Frosty (Trägt Zylinder, lutscht Pfefferminz)
+                            </button>
+                            <button onclick="solveTTask2('ruprecht')" class="p-3 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/30 text-emerald-200 text-sm font-medium text-left transition cursor-pointer">
+                                👢 Knecht Ruprecht (Schwere Lederstiefel)
+                            </button>
+                            <button onclick="solveTTask2('rudolph')" class="p-3 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/30 text-emerald-200 text-sm font-medium text-left transition cursor-pointer">
+                                🦌 Rudolph (Rote Leuchtenase, keine Hüte)
+                            </button>
+                        </div>
+                    `}
+                `;
+            }
+
+            // AGENT S - Aufgabe 2: Weihnachts-Symbol-Mathe
+            if (agentId === "S") {
+                return `
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold uppercase tracking-wider text-amber-200">Mission 2: Geheime Gleichung knacken</span>
+                        ${statusBadge}
+                    </div>
+                    <p class="text-emerald-100 text-sm mb-3">
+                        Finde den finalen Wert (Achtung: Punkt- vor Strichrechnung beachten!):
+                    </p>
+                    <div class="bg-emerald-950/70 border border-amber-400/20 rounded-xl p-3.5 mb-4 text-xs sm:text-sm text-emerald-200 space-y-1.5 font-mono">
+                        <div>🎄 + 🎄 + 🎄 = 30</div>
+                        <div>🎄 + 🦌 + 🦌 = 26</div>
+                        <div>🦌 + 🍪 + 🍪 = 16</div>
+                        <div class="pt-2 border-t border-amber-400/20 font-bold text-amber-300 text-sm">
+                            🍪 + 🎄 × 🦌 = <span class="text-white">?</span>
+                        </div>
+                    </div>
+                    ${isSolved ? `
+                        <div class="p-3 bg-emerald-900/60 border border-emerald-400/40 rounded-xl text-center text-emerald-200 font-bold">
+                            Ergebnis korrekt: <span class="text-amber-300 text-lg">84</span> (4 + 10 × 8 = 84) ✓
+                        </div>
+                    ` : `
+                        <form onsubmit="solveSTask2(event)" class="flex gap-2">
+                            <input type="number" id="s-task2-input" placeholder="Ergebnis..."
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-emerald-950/80 border border-emerald-500/40 text-amber-100 placeholder-emerald-300/40 text-sm font-mono focus:outline-none focus:border-amber-400">
+                            <button type="submit" class="btn-gold px-5 py-2.5 rounded-xl text-sm font-bold cursor-pointer">
+                                Prüfen
+                            </button>
+                        </form>
+                    `}
+                `;
+            }
+
+            // AGENT J - Aufgabe 2: Wichtel-Suchmatrix (Glocken finden)
+            if (agentId === "J") {
+                return `
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold uppercase tracking-wider text-amber-200">Mission 2: Sensor-Kalibrierung (Glocken-Radar)</span>
+                        ${statusBadge}
+                    </div>
+                    <p class="text-emerald-100 text-sm mb-3">
+                        Klicke alle <strong>3 goldenen Glocken 🔔</strong> im 4x4 Scanner-Feld an, um das Signal scharfzuschalten:
+                    </p>
+                    ${isSolved ? `
+                        <div class="p-3 bg-emerald-900/60 border border-emerald-400/40 rounded-xl text-center text-emerald-200 font-bold">
+                            Alle 3 Glocken aufgespürt – Signal kalibriert! ✓
+                        </div>
+                    ` : `
+                        <div id="j-matrix-grid" class="grid grid-cols-4 gap-2 max-w-xs mx-auto my-3">
+                            <!-- 4x4 Grid -->
+                        </div>
+                        <div class="text-center text-xs text-amber-200/80" id="j-matrix-status">
+                            Noch 3 Glocken finden...
+                        </div>
+                    `}
+                `;
+            }
+
+            return "";
+        }
+
+        /* =========================================================
+           7. MINI-GAMES LOGIK (Memory & Matrix)
+        ========================================================= */
+        // Memory für Agent T (Mission 1)
+        let memoryCards = [];
+        let flippedIndices = [];
+        let matchedPairs = 0;
+
+        function initMemoryGame() {
+            const container = document.getElementById("memory-grid");
+            if (!container) return;
+            container.innerHTML = "";
+
+            const symbols = ["🎄", "🦌", "🎁", "⛄"];
+            const deck = [...symbols, ...symbols].sort(() => Math.random() - 0.5);
+            memoryCards = deck;
+            flippedIndices = [];
+            matchedPairs = 0;
+
+            deck.forEach((sym, index) => {
+                const card = document.createElement("div");
+                card.className = "memory-card h-14 sm:h-16";
+                card.dataset.index = index;
+                card.onclick = () => onMemoryCardClick(index);
+
+                card.innerHTML = `
+                    <div class="memory-card-inner">
+                        <div class="memory-front bg-emerald-900/90 border border-amber-400/40 text-amber-300 font-bold text-xl">
+                            ?
+                        </div>
+                        <div class="memory-back bg-emerald-800 border-2 border-emerald-400 text-2xl">
+                            ${sym}
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function onMemoryCardClick(index) {
+            if (flippedIndices.length >= 2 || flippedIndices.includes(index)) return;
+            const container = document.getElementById("memory-grid");
+            if (!container) return;
+
+            const card = container.children[index];
+            if (card.classList.contains("matched")) return;
+
+            card.classList.add("flipped");
+            flippedIndices.push(index);
+
+            if (flippedIndices.length === 2) {
+                const [idx1, idx2] = flippedIndices;
+                if (memoryCards[idx1] === memoryCards[idx2]) {
+                    // Treffer!
+                    setTimeout(() => {
+                        container.children[idx1].classList.add("matched");
+                        container.children[idx2].classList.add("matched");
+                        flippedIndices = [];
+                        matchedPairs++;
+                        playSuccessSound();
+
+                        if (matchedPairs === 4) {
+                            showToast("🎉 Super! Alle 4 Paare gefunden!");
+                            markTaskSolved("T", 1);
+                        }
+                    }, 400);
+                } else {
+                    // Kein Treffer -> Zurückdrehen
+                    setTimeout(() => {
+                        container.children[idx1].classList.remove("flipped");
+                        container.children[idx2].classList.remove("flipped");
+                        flippedIndices = [];
+                    }, 900);
+                }
+            }
+        }
+
+        // Anagramm Dummy für Agent S (wird mit Form gelöst)
+        function initAnagramGame() {}
+
+        // Matrix für Agent J (Mission 2)
+        let jMatrixFound = 0;
+        function initJMatrix() {
+            const container = document.getElementById("j-matrix-grid");
+            if (!container) return;
+            container.innerHTML = "";
+            jMatrixFound = 0;
+
+            // 16 Felder, genau an 3 Positionen Glocken (Index 2, 7, 13)
+            const bellIndices = [2, 7, 13];
+            const fillerIcons = ["🌲", "🍪", "⭐", "🎁", "❄️", "🕯️", "🧣", "🧦"];
+
+            for (let i = 0; i < 16; i++) {
+                const isBell = bellIndices.includes(i);
+                const icon = isBell ? "🔔" : fillerIcons[i % fillerIcons.length];
+                const btn = document.createElement("button");
+                btn.className = "h-12 rounded-xl bg-emerald-950/80 border border-emerald-500/30 text-xl flex items-center justify-center hover:bg-emerald-900 transition cursor-pointer";
+                btn.dataset.isBell = isBell;
+                btn.onclick = () => {
+                    if (btn.disabled) return;
+                    btn.disabled = true;
+                    if (isBell) {
+                        btn.classList.add("bg-amber-400/30", "border-amber-300", "scale-105");
+                        btn.innerHTML = "🔔";
+                        jMatrixFound++;
+                        playSuccessSound();
+                        const statusEl = document.getElementById("j-matrix-status");
+                        if (statusEl) {
+                            const left = 3 - jMatrixFound;
+                            statusEl.textContent = left > 0 ? `Noch ${left} Glocken finden...` : `Alle 3 Glocken aufgespürt!`;
+                        }
+                        if (jMatrixFound === 3) {
+                            setTimeout(() => {
+                                markTaskSolved("J", 2);
+                            }, 500);
+                        }
+                    } else {
+                        btn.innerHTML = icon;
+                        btn.classList.add("opacity-40");
+                        showToast("Das ist keine Glocke! Weitersuchen...", true);
+                    }
+                };
+                btn.innerHTML = "❓";
+                container.appendChild(btn);
+            }
+        }
+
+        /* =========================================================
+           8. LÖSUNGSPRÜFUNGEN FÜR DIE EINZELNEN AUFGABEN
+        ========================================================= */
+        function markTaskSolved(agentId, taskNumber) {
+            if (!gameState.agents[agentId]) return;
+
+            if (taskNumber === 1) gameState.agents[agentId].task1 = true;
+            if (taskNumber === 2) gameState.agents[agentId].task2 = true;
+
+            // Wenn beide gelöst, wird Code automatisch als eingereicht markiert!
+            if (gameState.agents[agentId].task1 && gameState.agents[agentId].task2) {
+                gameState.agents[agentId].codeSubmitted = true;
+                fireSmallConfetti();
+                showToast(`🎉 Bravo ${AGENTS_META[agentId].name}! Beide Missionen erfüllt!`);
+            } else {
+                playSuccessSound();
+                showToast(`✅ Mission ${taskNumber} erfolgreich gelöst!`);
+            }
+
+            persistState();
+            renderAgentTasks(agentId);
+        }
+
+        // AGENT V
+        function solveVTask1(e) {
+            e.preventDefault();
+            const input = document.getElementById("v-task1-input");
+            const val = (input.value || "").trim();
+            if (val === "159") {
+                markTaskSolved("V", 1);
+            } else {
+                showToast("Code leider falsch. Überprüfe die Quersumme und Hinweise!", true);
+                input.parentElement.classList.add("animate-shake");
+                setTimeout(() => input.parentElement.classList.remove("animate-shake"), 400);
+            }
+        }
+
+        function solveVTask2(choice) {
+            if (choice === "leise") {
+                markTaskSolved("V", 2);
+            } else {
+                showToast("Knapp daneben! Schau dir die Emojis nochmal an: Schnee rieselt leise...", true);
+            }
+        }
+
+        // AGENT T
+        function solveTTask2(choice) {
+            if (choice === "frosty") {
+                markTaskSolved("T", 2);
+            } else {
+                showToast("Falscher Verdacht! Wer hinterlässt weiße kalte Spuren und trägt einen Zylinder?", true);
+            }
+        }
+
+        // AGENT S
+        function solveSTask1(e) {
+            e.preventDefault();
+            const input = document.getElementById("s-task1-input");
+            const val = (input.value || "").trim().toLowerCase().replace(/\s+/g, "");
+            if (val === "tannenbaum" || val === "der tannenbaum" || val === "weihnachtsbaum") {
+                markTaskSolved("S", 1);
+            } else {
+                showToast("Das Lösungswort stimmt noch nicht ganz!", true);
+                input.parentElement.classList.add("animate-shake");
+                setTimeout(() => input.parentElement.classList.remove("animate-shake"), 400);
+            }
+        }
+
+        function solveSTask2(e) {
+            e.preventDefault();
+            const input = document.getElementById("s-task2-input");
+            const val = (input.value || "").trim();
+            // 4 + 10 * 8 = 84
+            if (val === "84") {
+                markTaskSolved("S", 2);
+            } else if (val === "112") {
+                showToast("Fast! Achtung: Punkt- vor Strichrechnung! (Zuerst multiplizieren)", true);
+                input.parentElement.classList.add("animate-shake");
+                setTimeout(() => input.parentElement.classList.remove("animate-shake"), 400);
+            } else {
+                showToast("Ergebnis nicht korrekt. Berechne zuerst die Werte für Baum, Hirsch und Keks!", true);
+                input.parentElement.classList.add("animate-shake");
+                setTimeout(() => input.parentElement.classList.remove("animate-shake"), 400);
+            }
+        }
+
+        // AGENT J
+        function solveJTask1(choice) {
+            if (choice === "gurke") {
+                markTaskSolved("J", 1);
+            } else {
+                showToast("Leider falsch! Es ist tatsächlich ein grünes Gemüse aus dem Glas...", true);
+            }
+        }
+
+        /* =========================================================
+           9. UI UPDATE (LIVE-STATUS & TRESOR)
+        ========================================================= */
+        function isVaultUnlocked() {
+            if (!gameState || !gameState.agents) return false;
+            return ["V", "T", "S", "J"].every(id => {
+                const a = gameState.agents[id];
+                return a && (a.codeSubmitted || (a.task1 && a.task2));
+            });
+        }
+
+        function updateUI() {
+            renderGroupStatus();
+            renderVault();
+            checkAutoVaultOpen();
+        }
+
+        function renderGroupStatus() {
+            const container = document.getElementById("agents-status-grid");
+            if (!container) return;
+            container.innerHTML = "";
+
+            let completedAgentsCount = 0;
+
+            ["V", "T", "S", "J"].forEach(id => {
+                const meta = AGENTS_META[id];
+                const data = gameState.agents[id] || { task1: false, task2: false, codeSubmitted: false };
+                
+                const tasksSolved = (data.task1 ? 1 : 0) + (data.task2 ? 1 : 0);
+                const isFullyDone = tasksSolved === 2;
+                if (isFullyDone) completedAgentsCount++;
+
+                const card = document.createElement("div");
+                card.className = `p-3 rounded-xl border text-center transition-all ${
+                    isFullyDone 
+                        ? "bg-emerald-900/80 border-emerald-400/60 shadow-[0_0_12px_rgba(74,222,128,0.2)]" 
+                        : "bg-emerald-950/70 border-amber-400/20"
+                }`;
+
+                card.innerHTML = `
+                    <div class="text-xl sm:text-2xl mb-1">${meta.icon}</div>
+                    <div class="font-bold text-xs sm:text-sm text-amber-200 mb-0.5">${meta.name}</div>
+                    <div class="text-[11px] font-semibold ${isFullyDone ? 'text-emerald-300' : 'text-emerald-200/70'}">
+                        ${isFullyDone ? '✅ 2/2 Fertig' : `${tasksSolved}/2 gelöst`}
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+
+            document.getElementById("vault-summary-badge").textContent = `${completedAgentsCount}/4 abgeschlossen`;
+        }
+
+        function renderVault() {
+            const container = document.getElementById("vault-locks-grid");
+            if (!container) return;
+            container.innerHTML = "";
+
+            let unlockedCount = 0;
+
+            ["V", "T", "S", "J"].forEach(id => {
+                const meta = AGENTS_META[id];
+                const data = gameState.agents[id] || { codeSubmitted: false };
+                const isUnlocked = data.codeSubmitted || (data.task1 && data.task2);
+                if (isUnlocked) unlockedCount++;
+
+                const lockBox = document.createElement("div");
+                lockBox.className = `p-3.5 rounded-2xl border text-center transition-all duration-500 ${
+                    isUnlocked 
+                        ? "bg-emerald-800/80 border-emerald-400 shadow-[0_0_15px_rgba(74,222,128,0.25)]" 
+                        : "bg-emerald-950/80 border-amber-400/25"
+                }`;
+
+                lockBox.innerHTML = `
+                    <div class="text-2xl sm:text-3xl mb-1">${isUnlocked ? "🔓" : "🔒"}</div>
+                    <div class="font-bold text-xs text-amber-200 mb-0.5">${meta.name}</div>
+                    <div class="text-[10px] tracking-wider font-mono font-bold ${isUnlocked ? 'text-emerald-300' : 'text-emerald-300/40'}">
+                        ${isUnlocked ? 'ENTRIEGELT' : 'VERSCHLOSSEN'}
+                    </div>
+                `;
+                container.appendChild(lockBox);
+            });
+
+            const percent = (unlockedCount / 4) * 100;
+            document.getElementById("vault-progress-bar").style.width = `${percent}%`;
+            document.getElementById("vault-progress-text").textContent = `${unlockedCount} / 4 Agenten bereit`;
+        }
+
+        /* =========================================================
+           10. TRESOR-ENTRIEGELUNG & INTERAKTIVE ENTHÜLLUNG
+        ========================================================= */
+        let hasOpenedGiftThisClient = sessionStorage.getItem("weihnachtsmission_gift_opened") === "true";
+
+        function checkAutoVaultOpen() {
+            const allSubmitted = isVaultUnlocked();
+
+            const victorySection = document.getElementById("victory-section");
+            const vaultSection = document.getElementById("vault-section");
+            const vaultMainIcon = document.getElementById("vault-main-icon");
+            const vaultActionContainer = document.getElementById("vault-action-container");
+            const vaultDesc = document.getElementById("vault-description");
+
+            if (allSubmitted) {
+                vaultMainIcon.textContent = "🔓";
+                vaultMainIcon.className = "text-4xl sm:text-5xl mb-2 cursor-pointer transform hover:scale-110 transition inline-block";
+                vaultMainIcon.onclick = openVaultGift;
+                vaultSection.classList.add("glass-card-active", "glow-pulse");
+
+                if (vaultDesc) {
+                    vaultDesc.innerHTML = `<span class="text-amber-300 font-bold">✨ Alle 4 Missionen erfüllt!</span> Der Tresor ist entriegelt. Klickt jetzt auf den goldenen Button!`;
+                }
+
+                if (vaultActionContainer) {
+                    vaultActionContainer.classList.remove("hidden");
+                }
+
+                const btn = document.getElementById("open-vault-btn");
+                // Wurde das Geschenk auf diesem Gerät schon geöffnet?
+                if (hasOpenedGiftThisClient) {
+                    victorySection.classList.remove("hidden");
+                    if (btn) {
+                        btn.classList.remove("animate-bounce");
+                        btn.innerHTML = `<span class="text-2xl">🎁</span><span>Geschenk anzeigen (oder nochmal öffnen)</span><span class="text-2xl">✨</span>`;
+                    }
+                } else {
+                    victorySection.classList.add("hidden");
+                    if (btn) {
+                        btn.classList.add("animate-bounce");
+                        btn.innerHTML = `<span class="text-2xl">🎁</span><span>Tresor jetzt öffnen &amp; Geschenk enthüllen!</span><span class="text-2xl">✨</span>`;
+                    }
+                }
+            } else {
+                vaultMainIcon.textContent = "🔐";
+                vaultMainIcon.onclick = null;
+                vaultMainIcon.className = "text-4xl sm:text-5xl mb-2 transition-transform duration-300";
+                vaultSection.classList.remove("glass-card-active", "glow-pulse");
+
+                if (vaultDesc) {
+                    vaultDesc.textContent = "Sobald alle 4 Agenten ihre beiden Missionen erfüllt haben, ist der Tresor entriegelt und kann geöffnet werden!";
+                }
+
+                if (vaultActionContainer) {
+                    vaultActionContainer.classList.add("hidden");
+                }
+                victorySection.classList.add("hidden");
+                hasOpenedGiftThisClient = false;
+                sessionStorage.removeItem("weihnachtsmission_gift_opened");
+            }
+        }
+
+        function openVaultGift() {
+            const allSubmitted = isVaultUnlocked();
+            if (!allSubmitted) {
+                showToast("Der Tresor ist noch nicht vollständig entriegelt!", true);
+                return;
+            }
+
+            hasOpenedGiftThisClient = true;
+            sessionStorage.setItem("weihnachtsmission_gift_opened", "true");
+
+            const victorySection = document.getElementById("victory-section");
+            victorySection.classList.remove("hidden");
+
+            // Feierliche Effekte
+            playFestiveChime();
+            fireBigConfetti();
+
+            // Button-Zustand anpassen
+            const btn = document.getElementById("open-vault-btn");
+            if (btn) {
+                btn.classList.remove("animate-bounce");
+                btn.innerHTML = `<span class="text-2xl">🎁</span><span>Geschenk anzeigen (oder nochmal öffnen)</span><span class="text-2xl">✨</span>`;
+            }
+
+            // Sanft zum Geschenk scrollen
+            setTimeout(() => {
+                victorySection.scrollIntoView({ behavior: "smooth", block: "center" });
+            }, 200);
+        }
+
+        /* =========================================================
+           11. RESET-LOGIK (FÜR ADMIN / TEST)
+        ========================================================= */
+        function confirmResetAll() {
+            const code = prompt("Admin-Code zum Zurücksetzen eingeben (Tipp: 'reset'):");
+            if (code === "reset") {
+                gameState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+                hasOpenedGiftThisClient = false;
+                sessionStorage.removeItem("weihnachtsmission_gift_opened");
+                persistState();
+                if (currentAgentId) renderAgentTasks(currentAgentId);
+                showToast("Missionen wurden für alle auf Anfang gesetzt!");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+            } else if (code !== null) {
+                showToast("Falscher Admin-Code!", true);
+            }
+        }
+
+        /* =========================================================
+           12. SCHNEEFALL-ANIMATION (Canvas)
+        ========================================================= */
+        function initSnow() {
+            const canvas = document.getElementById("snow-canvas");
+            const ctx = canvas.getContext("2d");
+            let width = canvas.width = window.innerWidth;
+            let height = canvas.height = window.innerHeight;
+
+            window.addEventListener("resize", () => {
+                width = canvas.width = window.innerWidth;
+                height = canvas.height = window.innerHeight;
+            });
+
+            const flakeCount = Math.min(75, Math.floor(width / 16));
+            const flakes = Array.from({ length: flakeCount }, () => ({
+                x: Math.random() * width,
+                y: Math.random() * height,
+                r: Math.random() * 2.2 + 1,
+                speedY: Math.random() * 0.7 + 0.3,
+                speedX: Math.random() * 0.4 - 0.2,
+                opacity: Math.random() * 0.6 + 0.2
+            }));
+
+            function draw() {
+                ctx.clearRect(0, 0, width, height);
+                flakes.forEach(f => {
+                    ctx.beginPath();
+                    ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(255, 250, 235, ${f.opacity})`;
+                    ctx.fill();
+
+                    f.y += f.speedY;
+                    f.x += f.speedX;
+
+                    if (f.y > height) {
+                        f.y = -5;
+                        f.x = Math.random() * width;
+                    }
+                    if (f.x > width) f.x = 0;
+                    if (f.x < 0) f.x = width;
+                });
+                requestAnimationFrame(draw);
+            }
+            draw();
+        }
+
+        /* =========================================================
+           13. KONFETTI EFFEKTE
+        ========================================================= */
+        function fireSmallConfetti() {
+            if (typeof confetti !== "function") return;
+            confetti({
+                particleCount: 40,
+                spread: 55,
+                origin: { y: 0.7 },
+                colors: ['#e5b95c', '#f8de9a', '#22c55e', '#ffffff']
+            });
+        }
+
+        function fireBigConfetti() {
+            if (typeof confetti !== "function") return;
+            const duration = 3000;
+            const end = Date.now() + duration;
+
+            (function frame() {
+                confetti({
+                    particleCount: 6,
+                    angle: 60,
+                    spread: 60,
+                    origin: { x: 0 },
+                    colors: ['#e5b95c', '#f8de9a', '#22c55e', '#ef4444', '#ffffff']
+                });
+                confetti({
+                    particleCount: 6,
+                    angle: 120,
+                    spread: 60,
+                    origin: { x: 1 },
+                    colors: ['#e5b95c', '#f8de9a', '#22c55e', '#ef4444', '#ffffff']
+                });
+
+                if (Date.now() < end) {
+                    requestAnimationFrame(frame);
+                }
+            }());
+        }
+
+        /* =========================================================
+           14. START-INITIALISIERUNG
+        ========================================================= */
+        window.addEventListener("DOMContentLoaded", () => {
+            initSnow();
+            initSync();
+            updateUI();
+
+            // Prüfen, ob Agent via URL übergeben wurde (z.B. index.html?agent=V)
+            const params = new URLSearchParams(window.location.search);
+            const agentParam = params.get("agent");
+            if (agentParam && ["V", "T", "S", "J"].includes(agentParam.toUpperCase())) {
+                selectAgent(agentParam.toUpperCase());
+            }
+        });
+    </script>
+</body>
+</html>
